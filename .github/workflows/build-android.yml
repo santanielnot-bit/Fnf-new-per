@@ -28,11 +28,30 @@ jobs:
 
       - name: Clone Funkin v0.8.7 & assets
         run: |
+          git config --global http.version HTTP/1.1
+          git config --global http.postBuffer 524288000
+          git config --global http.lowSpeedLimit 0
+          git config --global http.lowSpeedTime 999999
+
           git clone --depth 1 --branch v0.8.7 https://github.com/FunkinCrew/Funkin.git funkin
           cd funkin
           rm -rf assets art
-          git clone --depth 1 https://github.com/FunkinCrew/Funkin.assets.git assets
-          git clone --depth 1 https://github.com/FunkinCrew/Funkin.art.git art
+
+          for i in 1 2 3 4 5; do
+            echo "Cloning assets (attempt $i)..."
+            rm -rf assets
+            git clone --depth 1 --single-branch https://github.com/FunkinCrew/Funkin.assets.git assets && break
+            sleep 5
+          done
+          test -d assets/.git
+
+          for i in 1 2 3 4 5; do
+            echo "Cloning art (attempt $i)..."
+            rm -rf art
+            git clone --depth 1 --single-branch https://github.com/FunkinCrew/Funkin.art.git art && break
+            sleep 5
+          done
+          test -d art/.git
 
       - name: Apply Touch Control Fix
         run: |
