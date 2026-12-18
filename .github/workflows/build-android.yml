@@ -140,8 +140,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             g++ git unzip curl zip \
-            libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev \
-            libgl-dev libgl1-mesa-dev \
+            libdbus-1-dev libudev-dev libgbm-dev libdrm-dev \
+            libwayland-dev wayland-protocols libxkbcommon-dev \
+            libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev libxcursor-dev libxss-dev \
+            libgl-dev libgl1-mesa-dev libglu1-mesa-dev \
             libasound2-dev libpulse-dev
           sudo ln -s /usr/lib/x86_64-linux-gnu/libffi.so.8 /usr/lib/x86_64-linux-gnu/libffi.so.6 || true
 
