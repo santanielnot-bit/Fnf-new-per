@@ -26,32 +26,37 @@ jobs:
           sudo rm -rf /usr/local/share/boost
           df -h
 
-      - name: Clone Funkin v0.8.7 & assets
+      - name: Clone Funkin v0.8.7 & download assets
         run: |
-          git config --global http.version HTTP/1.1
-          git config --global http.postBuffer 524288000
-          git config --global http.lowSpeedLimit 0
-          git config --global http.lowSpeedTime 999999
-
           git clone --depth 1 --branch v0.8.7 https://github.com/FunkinCrew/Funkin.git funkin
           cd funkin
           rm -rf assets art
+          mkdir -p assets art
 
+          echo "Downloading Funkin.assets archive..."
           for i in 1 2 3 4 5; do
-            echo "Cloning assets (attempt $i)..."
-            rm -rf assets
-            git clone --depth 1 --single-branch https://github.com/FunkinCrew/Funkin.assets.git assets && break
+            curl -fSL -C - --retry 5 --retry-delay 5 --retry-all-errors \
+              "https://codeload.github.com/FunkinCrew/Funkin.assets/tar.gz/refs/heads/main" \
+              -o /tmp/funkin-assets.tar.gz && break
+            echo "Retry assets download ($i)..."
             sleep 5
           done
-          test -d assets/.git
+          tar -xzf /tmp/funkin-assets.tar.gz --strip-components=1 -C assets
+          rm -f /tmp/funkin-assets.tar.gz
 
+          echo "Downloading Funkin.art archive..."
           for i in 1 2 3 4 5; do
-            echo "Cloning art (attempt $i)..."
-            rm -rf art
-            git clone --depth 1 --single-branch https://github.com/FunkinCrew/Funkin.art.git art && break
+            curl -fSL -C - --retry 5 --retry-delay 5 --retry-all-errors \
+              "https://codeload.github.com/FunkinCrew/Funkin.art/tar.gz/refs/heads/main" \
+              -o /tmp/funkin-art.tar.gz && break
+            echo "Retry art download ($i)..."
             sleep 5
           done
-          test -d art/.git
+          tar -xzf /tmp/funkin-art.tar.gz --strip-components=1 -C art
+          rm -f /tmp/funkin-art.tar.gz
+
+          echo "Assets files: $(ls -A assets | wc -l)"
+          echo "Art files: $(ls -A art | wc -l)"
 
       - name: Apply Touch Control Fix
         run: |
