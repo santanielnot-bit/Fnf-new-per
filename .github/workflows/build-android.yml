@@ -1,0 +1,206 @@
+name: Build FNF Android APK (Touch Fixed)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build-type:
+        description: 'Tipe build'
+        required: true
+        default: 'release'
+        type: choice
+        options:
+          - release
+          - debug
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /usr/local/lib/android/sdk/ndk/*
+          sudo rm -rf /usr/local/share/boost
+          df -h
+
+      - name: Clone Funkin v0.8.7 & assets
+        run: |
+          git clone --depth 1 --branch v0.8.7 https://github.com/FunkinCrew/Funkin.git funkin
+          cd funkin
+          rm -rf assets art
+          git clone --depth 1 https://github.com/FunkinCrew/Funkin.assets.git assets
+          git clone --depth 1 https://github.com/FunkinCrew/Funkin.art.git art
+
+      - name: Apply Touch Control Fix
+        run: |
+          python3 - << 'EOF'
+          import re
+
+          # 1. Patch ControlsHandler.hx
+          ch_path = "funkin/source/funkin/mobile/input/ControlsHandler.hx"
+          with open(ch_path, "r", encoding="utf-8") as f:
+              code = f.read()
+
+          new_init = """public static function initInputTrackers():Void
+            {
+              lastInputTouch = true;
+              FlxG.stage.addEventListener(TouchEvent.TOUCH_BEGIN, (_) -> lastInputTouch = true);
+            }"""
+          code, n1 = re.subn(
+              r"public static function initInputTrackers\(\):Void\s*\{.*?\n  \}",
+              new_init,
+              code,
+              flags=re.S,
+          )
+
+          new_has = """static function get_hasExternalInputDevice():Bool
+            {
+              return false;
+            }"""
+          code, n2 = re.subn(
+              r"static function get_hasExternalInputDevice\(\):Bool\s*\{.*?\n  \}",
+              new_has,
+              code,
+              flags=re.S,
+          )
+
+          new_using = """static function get_usingExternalInputDevice():Bool
+            {
+              return false;
+            }"""
+          code, n3 = re.subn(
+              r"static function get_usingExternalInputDevice\(\):Bool\s*\{.*?\n  \}",
+              new_using,
+              code,
+              flags=re.S,
+          )
+
+          assert n1 == 1 and n2 == 1 and n3 == 1, f"Patch ControlsHandler gagal: {n1}, {n2}, {n3}"
+          with open(ch_path, "w", encoding="utf-8") as f:
+              f.write(code)
+
+          # 2. Patch KeyboardUtil.java
+          ku_path = "funkin/source/funkin/external/android/java/funkin/util/KeyboardUtil.java"
+          ku_code = """package funkin.util;
+
+          public class KeyboardUtil
+          {
+            public static boolean isKeyboardConnected()
+            {
+              return false;
+            }
+          }
+          """
+          with open(ku_path, "w", encoding="utf-8") as f:
+              f.write(ku_code)
+
+          print("Patch touch control berhasil diterapkan!")
+          EOF
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Haxe 4.3.7
+        uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: '4.3.7'
+
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            g++ git unzip curl zip \
+            libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev \
+            libgl-dev libgl1-mesa-dev \
+            libasound2-dev libpulse-dev
+          sudo ln -s /usr/lib/x86_64-linux-gnu/libffi.so.8 /usr/lib/x86_64-linux-gnu/libffi.so.6 || true
+
+      - name: Install Android SDK & NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "build-tools;35.0.0" \
+            "ndk;29.0.13113456" \
+            "platforms;android-29" \
+            "platforms;android-35"
+
+      - name: Configure haxelib & hmm
+        working-directory: funkin
+        run: |
+          haxelib fixrepo --global || true
+          haxelib --never --global install haxelib 4.1.0
+          haxelib --global set haxelib 4.1.0
+          haxelib --global remove haxelib git || true
+          haxelib --global remove hmm || true
+          rm -rf .haxelib
+          haxelib --never --global git haxelib https://github.com/FunkinCrew/haxelib.git funkin-patches --skip-dependencies
+          haxelib --never --global git hmm https://github.com/FunkinCrew/hmm funkin-patches
+          haxelib --never newrepo
+
+      - name: Cache haxelib dependencies
+        id: cache-hmm
+        uses: actions/cache@v4
+        with:
+          path: funkin/.haxelib
+          key: haxe-hmm-android-${{ hashFiles('funkin/hmm.json') }}
+
+      - name: Install dependencies with hmm
+        if: steps.cache-hmm.outputs.cache-hit != 'true'
+        working-directory: funkin
+        run: |
+          git config --global advice.detachedHead false
+          haxelib --global run hmm install -q
+
+      - name: Build HXCPP tool (if git version)
+        working-directory: funkin
+        run: |
+          if [ -d ".haxelib/hxcpp/git/tools/hxcpp" ]; then
+            (cd .haxelib/hxcpp/git/tools/hxcpp && haxe compile.hxml)
+          fi
+
+      - name: Configure Lime for Android
+        working-directory: funkin
+        run: |
+          haxelib run lime config ANDROID_SDK "$ANDROID_HOME"
+          haxelib run lime config ANDROID_NDK_ROOT "$ANDROID_HOME/ndk/29.0.13113456"
+          haxelib run lime config JAVA_HOME "$JAVA_HOME"
+          haxelib run lime config ANDROID_SETUP true
+
+      - name: Prepare .env and signing keystore
+        working-directory: funkin
+        run: |
+          touch .env
+          keytool -genkeypair -v \
+            -keystore fnf-touchfix.keystore \
+            -alias fnftouchfix \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android123 -keypass android123 \
+            -dname "CN=FNF TouchFix, OU=Community, O=FNF, L=NA, S=NA, C=US"
+          echo "KEYSTORE_PATH=$PWD/fnf-touchfix.keystore" >> .env
+          echo "KEYSTORE_ALIAS=fnftouchfix" >> .env
+          echo "KEYSTORE_PASSWORD=android123" >> .env
+          echo "KEYSTORE_ALIAS_PASSWORD=android123" >> .env
+
+      - name: Build Android APK
+        working-directory: funkin
+        run: |
+          BUILD_TYPE="${{ github.event.inputs.build-type || 'release' }}"
+          if [ "$BUILD_TYPE" = "debug" ]; then
+            haxelib run lime build android -debug -DGITHUB_BUILD
+          else
+            haxelib run lime build android -release -DGITHUB_BUILD
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Funkin-0.8.7-touch-fixed-apk
+          path: funkin/export/**/bin/**/*.apk
+          if-no-files-found: error
+          retention-days: 30
