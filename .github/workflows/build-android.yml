@@ -188,6 +188,22 @@ jobs:
             (cd .haxelib/hxcpp/git/tools/hxcpp && haxe compile.hxml)
           fi
 
+      - name: Cache lime Linux64 ndll
+        id: cache-lime
+        uses: actions/cache@v4
+        with:
+          path: funkin/.haxelib/lime/git/ndll/Linux64
+          key: haxe-lime-linux64-${{ hashFiles('funkin/hmm.json') }}
+
+      - name: Setup & rebuild lime
+        working-directory: funkin
+        run: |
+          haxelib --always run lime setup || true
+          if [ ! -f ".haxelib/lime/git/ndll/Linux64/lime.ndll" ]; then
+            haxelib run lime rebuild hxcpp
+            haxelib run lime rebuild cpp -64
+          fi
+
       - name: Configure Lime for Android
         working-directory: funkin
         run: |
