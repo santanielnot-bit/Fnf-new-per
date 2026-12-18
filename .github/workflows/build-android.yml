@@ -181,7 +181,14 @@ jobs:
         working-directory: funkin
         run: |
           git config --global advice.detachedHead false
-          haxelib --global run hmm install -q
+          git config --global http.version HTTP/1.1
+          git config --global http.connectTimeout 60
+          for i in 1 2 3 4 5; do
+            echo "Running hmm install (attempt $i)..."
+            haxelib --global run hmm install -q && break
+            echo "hmm install failed on attempt $i, retrying in 10s..."
+            sleep 10
+          done
 
       - name: Build HXCPP tool (if git version)
         working-directory: funkin
