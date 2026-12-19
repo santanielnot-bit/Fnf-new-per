@@ -15,7 +15,7 @@ on:
 jobs:
   build-android:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
 
     steps:
       - name: Free disk space
@@ -197,6 +197,13 @@ jobs:
             (cd .haxelib/hxcpp/git/tools/hxcpp && haxe compile.hxml)
           fi
 
+      - name: Cache hxcpp compile cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/hxcpp_cache
+          key: haxe-hxcpp-android-${{ hashFiles('funkin/hmm.json') }}-${{ github.sha }}
+          restore-keys: haxe-hxcpp-android-${{ hashFiles('funkin/hmm.json') }}-
+
       - name: Cache lime Linux64 ndll
         id: cache-lime
         uses: actions/cache@v4
@@ -206,6 +213,9 @@ jobs:
 
       - name: Setup & rebuild lime
         working-directory: funkin
+        env:
+          HXCPP_COMPILE_CACHE: ${{ runner.temp }}/hxcpp_cache
+          HXCPP_CACHE_MB: "4096"
         run: |
           haxelib --always run lime setup || true
           if [ ! -f ".haxelib/lime/git/ndll/Linux64/lime.ndll" ]; then
@@ -238,6 +248,9 @@ jobs:
 
       - name: Build Android APK
         working-directory: funkin
+        env:
+          HXCPP_COMPILE_CACHE: ${{ runner.temp }}/hxcpp_cache
+          HXCPP_CACHE_MB: "4096"
         run: |
           BUILD_TYPE="${{ github.event.inputs.build-type || 'release' }}"
           if [ "$BUILD_TYPE" = "debug" ]; then
