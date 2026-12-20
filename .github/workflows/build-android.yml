@@ -211,17 +211,20 @@ jobs:
           path: funkin/.haxelib/lime/git/ndll/Linux64
           key: haxe-lime-linux64-${{ hashFiles('funkin/hmm.json') }}
 
-      - name: Setup & rebuild lime
+      - name: Rebuild lime Linux64 ndll
         working-directory: funkin
+        timeout-minutes: 30
         env:
           HXCPP_COMPILE_CACHE: ${{ runner.temp }}/hxcpp_cache
           HXCPP_CACHE_MB: "4096"
         run: |
-          haxelib --always run lime setup || true
+          df -h
           if [ ! -f ".haxelib/lime/git/ndll/Linux64/lime.ndll" ]; then
-            haxelib run lime rebuild hxcpp
-            haxelib run lime rebuild cpp -64
+            haxelib run lime rebuild cpp -64 < /dev/null
+          else
+            echo "lime.ndll sudah ada (dari cache)."
           fi
+          ls -lh .haxelib/lime/git/ndll/Linux64/
 
       - name: Configure Lime for Android
         working-directory: funkin
@@ -248,15 +251,16 @@ jobs:
 
       - name: Build Android APK
         working-directory: funkin
+        timeout-minutes: 180
         env:
           HXCPP_COMPILE_CACHE: ${{ runner.temp }}/hxcpp_cache
           HXCPP_CACHE_MB: "4096"
         run: |
           BUILD_TYPE="${{ github.event.inputs.build-type || 'release' }}"
           if [ "$BUILD_TYPE" = "debug" ]; then
-            haxelib run lime build android -debug -DGITHUB_BUILD
+            haxelib run lime build android -debug -DGITHUB_BUILD < /dev/null
           else
-            haxelib run lime build android -release -DGITHUB_BUILD
+            haxelib run lime build android -release -DGITHUB_BUILD < /dev/null
           fi
 
       - name: Upload APK artifact
