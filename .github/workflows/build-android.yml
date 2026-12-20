@@ -205,12 +205,14 @@ jobs:
           key: haxe-hxcpp-android-${{ hashFiles('funkin/hmm.json') }}-${{ github.sha }}
           restore-keys: haxe-hxcpp-android-${{ hashFiles('funkin/hmm.json') }}-
 
-      - name: Cache lime Linux64 ndll
+      - name: Cache lime ndlls (Linux64 & Android)
         id: cache-lime
         uses: actions/cache@v4
         with:
-          path: funkin/.haxelib/lime/git/ndll/Linux64
-          key: haxe-lime-linux64-${{ hashFiles('funkin/hmm.json') }}
+          path: |
+            funkin/.haxelib/lime/git/ndll/Linux64
+            funkin/.haxelib/lime/git/ndll/Android
+          key: haxe-lime-ndll-android-${{ hashFiles('funkin/hmm.json') }}
 
       - name: Rebuild lime Linux64 ndll
         working-directory: funkin
@@ -234,6 +236,20 @@ jobs:
           haxelib run lime config ANDROID_NDK_ROOT "$ANDROID_HOME/ndk/29.0.13113456"
           haxelib run lime config JAVA_HOME "$JAVA_HOME"
           haxelib run lime config ANDROID_SETUP true
+
+      - name: Rebuild lime Android ndll
+        working-directory: funkin
+        timeout-minutes: 45
+        env:
+          HXCPP_COMPILE_CACHE: ${{ runner.temp }}/hxcpp_cache
+          HXCPP_CACHE_MB: "4096"
+        run: |
+          if [ ! -f ".haxelib/lime/git/ndll/Android/liblime-64.so" ]; then
+            haxelib run lime rebuild android -release -64 < /dev/null
+          else
+            echo "liblime-64.so sudah ada (dari cache)."
+          fi
+          ls -lh .haxelib/lime/git/ndll/Android/
 
       - name: Prepare .env and signing keystore
         working-directory: funkin
