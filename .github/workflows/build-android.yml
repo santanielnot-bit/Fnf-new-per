@@ -259,9 +259,9 @@ jobs:
         run: |
           BUILD_TYPE="${{ github.event.inputs.build-type || 'release' }}"
           if [ "$BUILD_TYPE" = "debug" ]; then
-            haxelib run lime build android -debug -DGITHUB_BUILD < /dev/null
+            haxelib run lime build android -debug -DGITHUB_BUILD -DNO_FEATURE_MOBILE_ADVERTISEMENTS < /dev/null
           else
-            haxelib run lime build android -release -DGITHUB_BUILD < /dev/null
+            haxelib run lime build android -release -DGITHUB_BUILD -DNO_FEATURE_MOBILE_ADVERTISEMENTS < /dev/null
           fi
 
       - name: Upload APK artifact
